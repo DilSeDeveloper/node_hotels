@@ -1,21 +1,65 @@
 const express=require('express');
 const router= express.Router();
 const Person =require('./../models/Person');
+const {jwtAuthMiddleware, generateToken}=require('./../jwt');
 
 //POST route to add a person
-router.post('/',async (req,res)=>{
+router.post('/signup',async (req,res)=>{
     try{
         const data=req.body
         const newPerson=new Person(data);
         const response= await newPerson.save();
         console.log('data saved');
-        res.status(200).json(response);
+
+        const token=generateToken(response.username);
+        res.status(200).json({response: response, token:token});
 
     }catch(err){
         console.log(err);
         res.status(500).json({error:'Internal Server Error'});
     }
 });
+
+//Login Route
+router.post('/login',async (req,res)=>{
+    try{
+        const {username,password}=req.body;
+        //find the user by username
+        const person=await Person.findOne({username:username});
+        //if user does not exist
+        if(!user|| !(await user.comparePassword(password))){ //either user does not exist or password is incorrect
+            return res.status(401).json({error: 'Invalid username or password'});
+        }
+
+        //generate tokens
+        const payload={
+            id:user.id,
+            username:user.username
+        }
+        const token=generateToken(payload);
+        //return token as response
+        res.json(token);
+    }catch(err){
+        console.log(err);
+        res.status(500).json({error:'internal server error'});
+    }
+})
+
+
+//profile routes 
+router.get('/profile',jwtAuthMiddleware,async (req,res)=>{
+    try{
+        const userData= req.user;
+        console.log(userData);
+        const userId=userData.id;
+        const user= await Person.findById(userId);
+
+    }catch(err){
+        console.log(err);
+        res.status(500).json({error:'Internal Server Error'});
+    }
+})
+
 
 //GET METHOD TO GET THE PERSON DATA
 router.get('/', async (req, res) => {
